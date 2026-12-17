@@ -1,6 +1,8 @@
 """Functional verification of the acceptance criteria."""
 from datetime import date
 
+import pytest
+
 from app.utils.money import add_months
 
 TODAY = date.today()
@@ -343,3 +345,132 @@ def test_admin_overview_and_export_are_admin_only(client_factory, demo):
     header = next(wb["users"].values)
     assert "password_hash" not in header and "token_version" not in header
     assert wb["users"].max_row >= 3  # header + demo + admin
+
+
+# ------------------------------------------------------------------ Plaid Sandbox (fake Plaid API)
+
+FAKE_ACCOUNTS = [
+    {"account_id": "chk", "type": "depository", "subtype": "checking", "name": "Plaid Checking", "mask": "0000",
+     "balances": {"current": 110, "available": 100}},
+    {"account_id": "sav", "type": "depository", "subtype": "savings", "name": "Plaid Saving", "mask": "1111",
+     "balances": {"current": 210}},
+    {"account_id": "cc", "type": "credit", "subtype": "credit card", "name": "Plaid Credit Card", "mask": "3333",
+     "balances": {"current": 410, "available": 1590, "limit": 2000}},
+    {"account_id": "stu", "type": "loan", "subtype": "student", "name": "Plaid Student Loan", "mask": "7777",
+     "balances": {"current": 65262}},
+    {"account_id": "ira", "type": "investment", "subtype": "ira", "name": "Plaid IRA", "balances": {"current": 320}},
+]
+FAKE_LIABILITIES = {
+    "credit": [{"account_id": "cc", "aprs": [{"apr_percentage": 15.24, "apr_type": "purchase_apr"}],
+                "next_payment_due_date": "2026-12-20", "last_statement_issue_date": "2026-11-28"}],
+    "student": [{"account_id": "stu", "interest_rate_percentage": 5.25, "minimum_payment_amount": 25,
+                 "next_payment_due_date": "2026-12-15", "origination_date": "2013-08-01",
+                 "origination_principal_amount": 25000, "loan_name": "Consolidation"}],
+}
+
+
+def _tx(tid, acct, amount, name, primary, detailed, day="2026-12-01"):
+    return {"transaction_id": tid, "account_id": acct, "amount": amount, "name": name, "merchant_name": None,
+            "date": day, "pending": False, "personal_finance_category": {"primary": primary, "detailed": detailed}}
+
+
+FAKE_TXS = [
+    _tx("t1", "chk", -1500, "ACME PAYROLL", "INCOME", "INCOME_WAGES"),
+    _tx("t2", "chk", 82.5, "Whole Foods", "FOOD_AND_DRINK", "FOOD_AND_DRINK_GROCERIES"),
+    _tx("t3", "chk", 300, "CREDIT CARD 3333 PAYMENT", "LOAN_PAYMENTS", "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT"),
+    _tx("t4", "cc", 45.2, "Uber", "TRANSPORTATION", "TRANSPORTATION_TAXIS_AND_RIDE_SHARES"),
+    _tx("t5", "cc", -300, "PAYMENT THANK YOU", "LOAN_PAYMENTS", "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT"),
+    _tx("t6", "ira", 50, "Buy VTI", "TRANSFER_OUT", "TRANSFER_OUT_INVESTMENT"),
+]
+
+
+@pytest.fixture
+def fake_plaid(monkeypatch):
+    from app.services import plaid_client, plaid_sync
+
+    calls = []
+
+    def fake_call(path, body):
+        calls.append(path)
+        if path == "/link/token/create":
+            return {"link_token": "link-sandbox-123"}
+        if path == "/item/public_token/exchange":
+            return {"access_token": "access-sandbox-SECRET-TOKEN", "item_id": "item-1"}
+        if path == "/accounts/get":
+            return {"accounts": FAKE_ACCOUNTS}
+        if path == "/liabilities/get":
+            return {"liabilities": FAKE_LIABILITIES}
+        if path == "/transactions/sync":
+            if body.get("cursor"):
+                return {"added": [], "modified": [], "removed": [], "next_cursor": "c2", "has_more": False}
+            return {"added": FAKE_TXS, "modified": [], "removed": [], "next_cursor": "c1", "has_more": False,
+                    "transactions_update_status": "HISTORICAL_UPDATE_COMPLETE"}
+        if path == "/item/remove":
+            return {}
+        raise AssertionError(path)
+
+    monkeypatch.setattr(plaid_client, "enabled", lambda: True)
+    monkeypatch.setattr(plaid_sync, "call", fake_call)
+    return calls
+
+
+def test_plaid_disabled_without_keys(new_user):
+    c = new_user()
+    assert c.get("/api/plaid/status").json()["enabled"] is False
+    assert c.post("/api/plaid/link-token").status_code == 503
+
+
+def test_plaid_link_fills_accounts_credit_debt_and_transactions(new_user, fake_plaid):
+    c = new_user("Plaid Tester")
+    assert c.get("/api/plaid/status").json()["test_credentials"]["username"] == "user_good"
+    assert c.post("/api/plaid/link-token").json()["link_token"] == "link-sandbox-123"
+    r = c.post("/api/plaid/exchange", json={"public_token": "public-sandbox-abc",
+                                            "institution_id": "ins_109508", "institution_name": "First Platypus Bank"})
+    assert r.status_code == 200, r.text
+    imp = r.json()["imported"]
+    assert (imp["accounts"], imp["credit_cards"], imp["loans"], imp["skipped"]) == (2, 1, 1, 1)
+    assert imp["transactions_added"] == 5  # the IRA transaction is skipped
+    assert "SECRET" not in r.text
+
+    accts = {a["name"]: a for a in c.get("/api/accounts").json()}
+    assert accts["Plaid Checking"]["current_balance"] == 110 and accts["Plaid Saving"]["current_balance"] == 210
+    card = c.get("/api/credit/overview").json()["cards"][0]
+    assert card["current_balance"] == 410 and card["credit_limit"] == 2000 and card["apr"] == 15.24
+    loan = c.get("/api/debts").json()["loans"][0]
+    assert loan["current_balance"] == 65262 and loan["interest_rate"] == 5.25 and loan["loan_type"] == "student"
+
+    txs = {t["description"]: t for t in c.get("/api/transactions?page_size=50").json()["items"]}
+    assert txs["ACME PAYROLL"]["type"] == "income" and txs["ACME PAYROLL"]["category_name"] == "Salary"
+    assert txs["Whole Foods"]["category_name"] == "Groceries"
+    assert txs["CREDIT CARD 3333 PAYMENT"]["type"] == "transfer_out"  # not counted as spending
+    assert txs["Uber"]["category_name"] == "Transportation"
+
+    # re-linking the same bank is refused; sync is idempotent
+    again = c.post("/api/plaid/exchange", json={"public_token": "public-sandbox-xyz", "institution_id": "ins_109508"})
+    assert again.status_code == 409
+    item = c.get("/api/plaid/items").json()[0]
+    assert item["accounts"] == 2 and item["transactions"] == 5
+    s = c.post(f"/api/plaid/items/{item['id']}/sync").json()
+    assert s["imported"]["transactions_added"] == 0
+    assert {a["name"]: a for a in c.get("/api/accounts").json()}["Plaid Checking"]["current_balance"] == 110
+
+    # unlink keeps the data
+    assert c.delete(f"/api/plaid/items/{item['id']}").status_code == 200
+    assert c.get("/api/plaid/items").json() == []
+    assert len(c.get("/api/accounts").json()) == 2
+
+
+def test_plaid_token_is_encrypted_and_never_exported(new_user, fake_plaid):
+    import io
+    from openpyxl import load_workbook
+    from app.database.session import SessionLocal
+    from app.models import PlaidItem
+
+    c = new_user()
+    c.post("/api/plaid/exchange", json={"public_token": "public-sandbox-abc", "institution_id": "ins_x"})
+    with SessionLocal() as db:
+        stored = db.query(PlaidItem).filter(PlaidItem.item_id == "item-1").first().access_token_enc
+    assert "SECRET" not in stored
+    wb = load_workbook(io.BytesIO(c.get("/api/export/me?format=xlsx").content))
+    header = next(wb["plaid_items"].values)
+    assert "access_token_enc" not in header and "cursor" not in header

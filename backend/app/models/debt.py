@@ -32,6 +32,12 @@ class Loan(TimestampMixin, Base):
     reminder_enabled: Mapped[bool] = mapped_column(Boolean, default=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
 
+    # Set when the record was imported from a Plaid Sandbox connection.
+    plaid_account_id: Mapped[str | None] = mapped_column(String(100), nullable=True, index=True)
+    plaid_item_id: Mapped[int | None] = mapped_column(
+        ForeignKey("plaid_items.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+
 
 class LoanRepayment(TimestampMixin, Base):
     __tablename__ = "loan_repayments"

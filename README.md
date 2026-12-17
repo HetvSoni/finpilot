@@ -50,6 +50,36 @@ Copy `.env.example` to `.env` (in the project root or in `backend/`) to override
 
 ---
 
+## Plaid Sandbox (optional bank linking with fake banks)
+
+FinPilot can link banks through **Plaid's free Sandbox**. These are Plaid's test institutions with test logins, so no real bank data is involved. A single link fills several modules:
+
+| From Plaid | Goes to |
+|---|---|
+| Checking, savings, CD and money-market accounts | **Accounts**, with balances that match Plaid exactly |
+| Credit cards, plus *Liabilities* data (limit, purchase APR, due date) | **Credit** |
+| Student loans and mortgages, plus *Liabilities* data (rate, minimum payment, due date) | **Debt** |
+| Transactions, mapped from Plaid's categories to FinPilot's | **Transactions**, then **Budgets**, the dashboard and the assistant |
+| Investment accounts | Skipped. FinPilot has no investment features. |
+
+Credit-card payments from checking are recorded as transfers, so they don't count as spending twice. Re-syncing never duplicates transactions, because each one is matched by its Plaid transaction ID.
+
+**Setup:**
+1. Sign up free at https://dashboard.plaid.com.
+2. Go to **Developers → Keys** and copy your `client_id` and your **Sandbox** secret.
+3. Put them in a `.env` file in the project root:
+   ```
+   PLAID_CLIENT_ID=your_client_id
+   PLAID_SECRET=your_sandbox_secret
+   ```
+4. Restart the backend.
+5. On **Accounts**, click **Connect with Plaid (Sandbox)**, pick any bank (for example *First Platypus Bank*), and sign in with `user_good` / `pass_good`.
+
+**Security:**
+- Only the `sandbox` environment is accepted.
+- The Plaid access token stays on the server, encrypted with Fernet. It is never sent to the browser, logged or exported.
+- Unlinking removes the connection at Plaid and keeps the data you already imported.
+
 ## Deployment
 
 The live demo runs as **one Docker container** on [Render](https://render.com)'s free tier:

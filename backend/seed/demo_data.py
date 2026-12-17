@@ -33,10 +33,11 @@ from app.core.config import get_settings
 from app.core.security import hash_password
 from app.models import (
     AIConversation, AIMessage, BankAccount, Budget, BudgetCategory, CreditCard, CreditPayment, FinancialGoal,
-    FinancialInsight, GoalContribution, Loan, LoanRepayment, PaymentReminder, Transaction, TransactionCategory,
+    FinancialInsight, GoalContribution, Loan, LoanRepayment, PaymentReminder, PlaidItem, Transaction, TransactionCategory,
     User, UserProfile,
 )
 from app.services import debt as debt_svc, goals as goals_svc, ledger
+from app.services.plaid_sync import unlink_item
 from app.services.categories import ensure_default_categories, get_category_by_name
 from app.utils.money import add_months, day_in_month
 
@@ -89,6 +90,9 @@ def seed_demo_user(db: Session) -> User:
 
 def reset_demo_data(db: Session, user: User) -> None:
     uid = user.id
+    for item in db.scalars(select(PlaidItem).where(PlaidItem.user_id == uid)):
+        unlink_item(db, item)
+    db.flush()
     db.execute(delete(AIMessage).where(AIMessage.user_id == uid))
     db.execute(delete(AIConversation).where(AIConversation.user_id == uid))
     db.execute(delete(FinancialInsight).where(FinancialInsight.user_id == uid))

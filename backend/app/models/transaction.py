@@ -67,5 +67,6 @@ class Transaction(TimestampMixin, Base):
     transfer_group: Mapped[str | None] = mapped_column(String(36), index=True, nullable=True)
     # manual | simulated_import | transfer | credit_payment | loan_repayment | seed
     source: Mapped[str] = mapped_column(String(20), default="manual")
+    plaid_transaction_id: Mapped[str | None] = mapped_column(String(100), nullable=True, index=True)
 
     category: Mapped[TransactionCategory | None] = relationship(lazy="joined")

@@ -3,7 +3,7 @@
  * cookie set by the backend, so no token is ever stored in JavaScript.
  */
 import type {
-  Account, AdminOverview, BudgetDetail, BudgetMonth, Category, ChatMessage, Contribution, Conversation, CreditOverview,
+  Account, AdminOverview, PlaidImportResult, PlaidItem, PlaidStatus, BudgetDetail, BudgetMonth, Category, ChatMessage, Contribution, Conversation, CreditOverview,
   CreditPayment, Dashboard, DebtOverview, GoalSummary, GoalsOverview, HealthOverview, Institution, LoanSummary,
   Notification, Reminder, Repayment, RepaymentPlan, Transaction, TransactionPage, UpcomingPayment, User,
 } from "@/types";
@@ -91,6 +91,15 @@ export const api = {
     changePassword: (current_password: string, new_password: string) =>
       post<Msg>("/users/me/password", { current_password, new_password }),
     resetDemo: () => post<Msg>("/users/me/reset-demo"),
+  },
+  plaid: {
+    status: () => get<PlaidStatus>("/plaid/status"),
+    linkToken: () => post<{ link_token: string }>("/plaid/link-token"),
+    exchange: (body: { public_token: string; institution_id?: string | null; institution_name?: string | null }) =>
+      post<PlaidImportResult>("/plaid/exchange", body),
+    items: () => get<PlaidItem[]>("/plaid/items"),
+    sync: (id: number) => post<PlaidImportResult>(`/plaid/items/${id}/sync`),
+    remove: (id: number) => del(`/plaid/items/${id}`),
   },
   admin: {
     overview: () => get<AdminOverview>("/admin/overview"),

@@ -31,3 +31,9 @@ class BankAccount(TimestampMixin, Base):
     available_balance: Mapped[Decimal] = mapped_column(Money, default=Decimal("0"))
     is_simulated_connection: Mapped[bool] = mapped_column(Boolean, default=False)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    # Set when the record was imported from a Plaid Sandbox connection.
+    plaid_account_id: Mapped[str | None] = mapped_column(String(100), nullable=True, index=True)
+    plaid_item_id: Mapped[int | None] = mapped_column(
+        ForeignKey("plaid_items.id", ondelete="SET NULL"), nullable=True, index=True
+    )

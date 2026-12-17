@@ -8,6 +8,7 @@ import { z } from "zod";
 
 import { ConfirmDialog, DemoNote, EmptyState, ErrorState, Field, LoadingGrid, PageHeader, StatCard } from "@/components/common";
 import { TransferDialog } from "@/components/forms/TransactionDialogs";
+import { PlaidConnectButton, PlaidItemsPanel } from "@/components/plaid/PlaidConnect";
 import { Button } from "@/components/ui/button";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DropdownMenu, DropdownMenuContent,
@@ -216,7 +217,7 @@ export default function AccountsPage() {
       />
       {isLoading ? <LoadingGrid cards={3} rows={1} /> : error ? <ErrorState error={error} onRetry={refetch} /> : !accounts?.length ? (
         <EmptyState icon={Wallet} title="No accounts yet" description="Add a checking or savings account manually, or simulate connecting one from a fictional demo bank."
-          action={<div className="flex gap-2"><Button onClick={() => setAdding(true)}><Plus /> Add account</Button><Button variant="outline" onClick={() => setConnecting(true)}>Connect bank (demo)</Button></div>} />
+          action={<div className="flex flex-wrap justify-center gap-2"><Button onClick={() => setAdding(true)}><Plus /> Add account</Button><Button variant="outline" onClick={() => setConnecting(true)}>Connect bank (demo)</Button><PlaidConnectButton /></div>} />
       ) : (
         <div className="space-y-6">
           <div className="grid gap-4 sm:grid-cols-3">
@@ -254,12 +255,14 @@ export default function AccountsPage() {
                 </div>
                 <div className="mt-4 flex flex-wrap gap-1.5">
                   <Badge variant="secondary">{label(a.account_type)}</Badge>
-                  {a.is_simulated_connection && <Badge variant="default"><Link2 className="h-3 w-3" /> Simulated connection</Badge>}
+                  {a.plaid_account_id ? <Badge variant="default"><Link2 className="h-3 w-3" /> Plaid Sandbox</Badge>
+                    : a.is_simulated_connection && <Badge variant="default"><Link2 className="h-3 w-3" /> Simulated connection</Badge>}
                 </div>
               </Card>
             ))}
           </div>
-          <DemoNote>Bank connections are simulated with fictional institutions. FinPilot never asks for or stores banking passwords.</DemoNote>
+          <PlaidItemsPanel />
+          <DemoNote>Bank connections use fictional demo institutions or Plaid's Sandbox test banks. FinPilot never asks for or stores real banking passwords.</DemoNote>
         </div>
       )}
       <AccountDialog open={adding} onOpenChange={setAdding} />

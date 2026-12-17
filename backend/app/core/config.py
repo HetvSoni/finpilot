@@ -45,6 +45,12 @@ class Settings(BaseSettings):
     admin_email: str = "admin@example.com"
     admin_password: str = "FinPilot@Admin1"
 
+    # Optional Plaid integration — SANDBOX ONLY (fake institutions and test logins, free developer keys).
+    # Leave empty to hide the "Connect with Plaid" button; the app works fully without it.
+    plaid_client_id: str | None = None
+    plaid_secret: str | None = None
+    plaid_env: str = "sandbox"
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]

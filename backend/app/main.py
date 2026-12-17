@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.api import accounts, assistant, auth, budgets, credit, debts, export, goals, overview, transactions, users
+from app.api import accounts, assistant, auth, budgets, credit, debts, export, goals, overview, plaid, transactions, users
 from app.core.config import PROJECT_DIR, get_settings
 from app.database.session import SessionLocal, init_db
 
@@ -75,7 +75,7 @@ async def unhandled_error(request: Request, exc: Exception):
 for r in (auth.router, users.router, accounts.router, transactions.router, budgets.router, credit.router,
           debts.router, goals.router, overview.dashboard_router, overview.health_router,
           overview.notifications_router, overview.reminders_router, assistant.router,
-          export.router, export.admin_router):
+          export.router, export.admin_router, plaid.router):
     app.include_router(r)
 
 

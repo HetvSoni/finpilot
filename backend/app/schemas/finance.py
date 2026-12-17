@@ -54,6 +54,7 @@ class AccountOut(ORMModel):
     current_balance: float
     available_balance: float
     is_simulated_connection: bool
+    plaid_account_id: str | None = None  # set when imported via Plaid Sandbox
     notes: str | None
     created_at: datetime
     transaction_count: int = 0

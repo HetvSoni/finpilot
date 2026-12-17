@@ -46,7 +46,14 @@ def _add_missing_columns() -> None:
     """Tiny forward-only migration for databases created by an earlier version of FinPilot."""
     from sqlalchemy import inspect, text
 
-    added = {"users": {"is_admin": "BOOLEAN NOT NULL DEFAULT 0"}}
+    plaid_link = {"plaid_account_id": "VARCHAR(100)", "plaid_item_id": "INTEGER REFERENCES plaid_items(id) ON DELETE SET NULL"}
+    added = {
+        "users": {"is_admin": "BOOLEAN NOT NULL DEFAULT 0"},
+        "bank_accounts": plaid_link,
+        "credit_cards": plaid_link,
+        "loans": plaid_link,
+        "transactions": {"plaid_transaction_id": "VARCHAR(100)"},
+    }
     insp = inspect(engine)
     with engine.begin() as conn:
         for table, cols in added.items():

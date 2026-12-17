@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session
 
 from app.database.session import Base
 
-SENSITIVE_COLUMNS = {"users": {"password_hash", "token_version"}}
+SENSITIVE_COLUMNS = {"users": {"password_hash", "token_version"}, "plaid_items": {"access_token_enc", "cursor"}}
 
 # Friendly sheet order: people first, then money, then supporting tables.
 TABLE_ORDER = [

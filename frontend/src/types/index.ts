@@ -27,6 +27,7 @@ export interface Account {
   current_balance: number;
   available_balance: number;
   is_simulated_connection: boolean;
+  plaid_account_id: string | null;
   notes: string | null;
   created_at: string;
   transaction_count: number;
@@ -483,4 +484,29 @@ export interface AdminOverview {
     id: number; email: string; full_name: string; is_demo: boolean; is_admin: boolean;
     created_at: string; last_login_at: string | null; accounts: number; transactions: number;
   }[];
+}
+
+export interface PlaidStatus {
+  enabled: boolean;
+  environment: "sandbox";
+  test_credentials: { username: string; password: string } | null;
+}
+
+export interface PlaidItem {
+  id: number;
+  institution_name: string;
+  last_synced_at: string | null;
+  created_at: string;
+  accounts: number;
+  credit_cards: number;
+  loans: number;
+  transactions: number;
+}
+
+export interface PlaidImportResult {
+  item: PlaidItem;
+  imported: {
+    accounts: number; credit_cards: number; loans: number; skipped: number;
+    transactions_added: number; transactions_modified: number; transactions_removed: number;
+  };
 }

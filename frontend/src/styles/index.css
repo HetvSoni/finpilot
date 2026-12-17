@@ -1,0 +1,71 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 220 23% 97%;
+    --foreground: 224 45% 12%;
+    --card: 0 0% 100%;
+    --card-foreground: 224 45% 12%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 224 45% 12%;
+    --primary: 224 64% 33%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 220 20% 94%;
+    --secondary-foreground: 224 45% 16%;
+    --muted: 220 20% 95%;
+    --muted-foreground: 220 9% 44%;
+    --accent: 220 30% 94%;
+    --accent-foreground: 224 45% 16%;
+    --destructive: 0 72% 45%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 220 16% 89%;
+    --input: 220 16% 86%;
+    --ring: 224 64% 45%;
+    --radius: 0.75rem;
+
+    --positive: 152 72% 28%;
+    --positive-soft: 150 60% 94%;
+    --negative: 0 70% 44%;
+    --negative-soft: 0 85% 96%;
+    --warning: 32 95% 38%;
+    --warning-soft: 42 100% 93%;
+
+    /* Chart roles (validated categorical palette, light surface) */
+    --series-income: #257de0;
+    --series-expense: #f47230;
+    --series-neutral: #9aa3b2;
+    --grid: #e7eaf0;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html {
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans;
+    font-feature-settings: "cv11", "ss01";
+  }
+
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@layer utilities {
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--border)) transparent;
+  }
+}
+
+/* Recharts focus outline cleanup */
+.recharts-wrapper *:focus {
+  outline: none;
+}

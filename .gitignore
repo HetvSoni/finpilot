@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Local data & secrets (never commit)
+*.db
+*.db-wal
+*.db-shm
+*.sqlite3
+.jwt_secret
+.env
+.env.local
+!.env.example
+
+# Node / Vite
+node_modules/
+dist/
+*.tsbuildinfo
+.vite/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log
+backend/exports/

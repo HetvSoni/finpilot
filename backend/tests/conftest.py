@@ -9,6 +9,9 @@ os.environ["DATABASE_URL"] = f"sqlite:///{(_tmp / 'test.db').as_posix()}"
 os.environ["JWT_SECRET"] = "test-secret-not-for-production-use-0123456789"
 os.environ["AUTH_RATE_LIMIT_PER_MINUTE"] = "0"
 os.environ["ASSISTANT_RATE_LIMIT_PER_MINUTE"] = "0"
+# Never use a developer's real Plaid keys from .env in tests.
+os.environ["PLAID_CLIENT_ID"] = ""
+os.environ["PLAID_SECRET"] = ""
 
 from fastapi.testclient import TestClient  # noqa: E402
 

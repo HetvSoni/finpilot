@@ -7,6 +7,7 @@ from datetime import date
 from decimal import Decimal
 
 from sqlalchemy import select
+from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.orm import Session
 
 from app.models import CreditCard, FinancialGoal, FinancialInsight, User
@@ -99,12 +100,15 @@ def compute_insights(db: Session, user: User, today: date | None = None) -> list
 
 
 def refresh_notifications(db: Session, user: User, today: date | None = None) -> None:
+    insert = postgresql.insert if db.get_bind().dialect.name == "postgresql" else sqlite.insert
     computed = {i["key"]: i for i in compute_insights(db, user, today)}
     existing = {n.key: n for n in db.scalars(select(FinancialInsight).where(FinancialInsight.user_id == user.id))}
     for key, data in computed.items():
         n = existing.get(key)
         if n is None:
-            db.add(FinancialInsight(user_id=user.id, is_active=True, **data))
+            # Pages load in parallel, so another request may insert the same alert first: skip it, don't fail.
+            db.execute(insert(FinancialInsight).values(user_id=user.id, is_active=True, **data)
+                       .on_conflict_do_nothing(index_elements=["user_id", "key"]))
         else:
             n.title, n.message, n.severity, n.link = data["title"], data["message"], data["severity"], data["link"]
             n.is_active = True

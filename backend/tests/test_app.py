@@ -474,3 +474,31 @@ def test_plaid_token_is_encrypted_and_never_exported(new_user, fake_plaid):
     wb = load_workbook(io.BytesIO(c.get("/api/export/me?format=xlsx").content))
     header = next(wb["plaid_items"].values)
     assert "access_token_enc" not in header and "cursor" not in header
+
+
+def test_concurrent_first_load_does_not_fail_on_duplicate_alerts(demo):
+    """Dashboard and notifications load in parallel; on a fresh database both create the same alerts."""
+    from sqlalchemy import delete, func, select
+
+    from app.database.session import SessionLocal
+    from app.models import FinancialInsight, User
+    from app.services import insights
+
+    with SessionLocal() as first, SessionLocal() as second:
+        user = first.scalar(select(User).where(User.email == "demo@example.com"))
+        first.execute(delete(FinancialInsight).where(FinancialInsight.user_id == user.id))
+        first.commit()
+        read = first.scalars
+
+        def read_then_lose_race(stmt, *a, **k):
+            rows = list(read(stmt, *a, **k))
+            if "financial_insights" in str(stmt):  # the other request commits right after our read
+                insights.refresh_notifications(second, second.get(User, user.id))
+                second.commit()
+            return rows
+
+        first.scalars = read_then_lose_race
+        insights.refresh_notifications(first, user)
+        first.commit()
+        keys = read(select(FinancialInsight.key).where(FinancialInsight.user_id == user.id)).all()
+        assert keys and len(keys) == len(set(keys))
